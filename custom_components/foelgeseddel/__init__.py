@@ -98,12 +98,28 @@ class Store:
         return ud
 
 
+def _ren_noegler(d: dict) -> dict:
+    """Tåler stavemåder fra genvejen: 'Leverandør', 'leverandor ', 'Dato', 'Sagsnummer' osv."""
+    ud = dict(d)
+    for k, v in d.items():
+        n = re.sub(r"[^a-zæøå]", "", str(k).lower())
+        if n.startswith("lever"):
+            ud.setdefault("leverandoer", v)
+        elif n.startswith("dat"):
+            ud.setdefault("dato", v)
+        elif n.startswith("sag"):
+            ud.setdefault("sag", v)
+        elif n.startswith("tekst") or n == "text":
+            ud.setdefault("tekst", v)
+    return ud
+
+
 def _json_body(raw: bytes) -> dict:
     try:
         obj = json.loads(raw or b"{}")
     except ValueError:
         return {}
-    return obj if isinstance(obj, dict) else {}
+    return _ren_noegler(obj) if isinstance(obj, dict) else {}
 
 
 def _sag_tekst(nr: str, info: dict | None) -> str:
@@ -245,7 +261,8 @@ class GemView(HomeAssistantView):
         if not (billede[:2] == b"\xff\xd8" or billede[:8] == b"\x89PNG\r\n\x1a\n" or billede[:5] == b"%PDF-"):
             return self.json_message("Billedet skal være JPEG – tilføj 'Konvertér billede' (JPEG) i genvejen", 400)
         eksisterende = fil("eksisterende")
-        felter = {k: str(form.get(k) or "") for k in ("leverandoer", "dato", "sag")}
+        alle = _ren_noegler({k: v for k, v in form.items() if isinstance(v, str)})
+        felter = {k: str(alle.get(k) or "") for k in ("leverandoer", "dato", "sag")}
         try:
             samlet, info = await self.hass.async_add_executor_job(
                 self._gem, request["hass_user"].id, felter, billede, eksisterende)
