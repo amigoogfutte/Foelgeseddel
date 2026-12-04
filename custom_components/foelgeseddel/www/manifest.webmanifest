@@ -1,0 +1,15 @@
+{
+  "name": "Følgeseddel",
+  "short_name": "Følgeseddel",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F4F9",
+  "theme_color": "#3B4FA8",
+  "lang": "da",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "id": "/foelgeseddel-app/"
+}

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Følgeseddel">
+<meta name="theme-color" content="#3B4FA8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Følgeseddel</title>
+<style>
+:root{--bg:#F3F4F9;--card:#fff;--ink:#1A1D2B;--muted:#5C6175;--line:#CDD1E0;--soft:#E6E8F2;--accent:#3B4FA8;--accent-soft:#E7EAF7;--ok:#2E6B4A;--ok-soft:#E3F1E9;--warn:#8A5A0C;--warn-soft:#FBF0DA;--danger:#A3311F}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit;touch-action:manipulation}
+.hidden{display:none!important}
+.wrap{max-width:680px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;padding:6px 0 4px}
+header img{width:44px;height:44px;border-radius:11px}
+h1{margin:0;font-size:24px}
+h2{margin:0 0 4px;font-size:17px}
+.muted{color:var(--muted);font-size:14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--soft);padding:4px;border-radius:12px;margin:12px 0 4px}
+.seg button{min-height:42px;border:none;border-radius:9px;background:transparent;font-weight:650;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-top:12px}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.small{min-height:36px;font-size:14px;padding:0 10px}
+.btn.danger{color:var(--danger);border-color:#E3B9B1}
+input[type=text],input[type=search],textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff;font-size:16px}
+textarea{min-height:140px;line-height:1.4}
+.seddel{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--soft);cursor:pointer}
+.seddel:first-child{border-top:none}
+.seddel .ikon{flex:0 0 40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.seddel .t{font-weight:650}
+.seddel .m{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.seddel pre{white-space:pre-wrap;font-size:13px;background:var(--soft);padding:10px;border-radius:10px;margin:8px 0 0;max-height:260px;overflow:auto}
+.lev{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--soft)}
+.lev:first-child{border-top:none}
+.lev .txt{flex:1;min-width:0}
+.lev .m{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:18px;background:var(--soft);font-size:14px}
+.chip button{border:none;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;line-height:1}
+ol.trin{padding-left:22px;margin:8px 0 0}
+ol.trin>li{margin:0 0 14px;line-height:1.45}
+ol.trin b{font-weight:650}
+.kode{display:flex;gap:6px;align-items:center;margin-top:6px}
+.kode code{flex:1;min-width:0;background:var(--soft);padding:8px 10px;border-radius:9px;font-size:13px;overflow-wrap:anywhere}
+.felt{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:0 6px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.res{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:12px;font-size:15px}
+.res .k{color:var(--muted)}
+.ok{color:var(--ok)}.gaet{color:var(--warn)}
+.note{background:var(--warn-soft);color:#5A3A06;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px;line-height:1.4}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1A1D2B;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:50}
+.row{display:flex;gap:8px;align-items:center}
+.row>input{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icon-180.png" alt="">
+    <div><h1>Følgeseddel</h1><div class="muted" id="undertitel">Fotografér sedlen – den lægges i Tommestokkens sagsarkiv</div></div>
+  </header>
+
+  <div id="login" class="card hidden">
+    <h2>Log ind</h2>
+    <p class="muted">Log ind med din Home Assistant-bruger.</p>
+    <button class="btn primary" id="loginKnap">Log ind</button>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="seg" role="tablist">
+      <button data-fane="sedler" aria-pressed="true">Sedler</button>
+      <button data-fane="lev" aria-pressed="false">Leverandører</button>
+      <button data-fane="genvej" aria-pressed="false">Genvejen</button>
+    </div>
+
+    <!-- SEDLER -->
+    <section id="fane-sedler">
+      <div class="card">
+        <input type="search" id="soeg" placeholder="Søg på sag, leverandør eller tekst på sedlen">
+        <div id="sedler" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- LEVERANDØRER -->
+    <section id="fane-lev" class="hidden">
+      <div class="card">
+        <h2>Kendte leverandører</h2>
+        <p class="muted">Dem genkender appen på sedlen ud fra navn, hjemmeside eller CVR-nummer. Nye kommer automatisk med, når du gemmer en seddel med en ny leverandør.</p>
+        <div class="row" style="margin-top:8px"><input type="text" id="nyLev" placeholder="Tilføj leverandør"><button class="btn" id="tilfoejLev">Tilføj</button></div>
+        <div id="levListe" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h2>Ignorér</h2>
+        <p class="muted">Navne der står på alle sedler (jeres eget firma) og aldrig er leverandøren.</p>
+        <div class="row" style="margin-top:8px"><input type="text" id="nyIgn" placeholder="Fx Mogens Knudsen"><button class="btn" id="tilfoejIgn">Tilføj</button></div>
+        <div class="chips" id="ignListe"></div>
+      </div>
+    </section>
+
+    <!-- GENVEJ -->
+    <section id="fane-genvej" class="hidden">
+      <div class="card">
+        <h2>Sådan virker det</h2>
+        <p class="muted" style="line-height:1.45">Genvejen på iPhonen tager billedet og læser teksten. Home Assistant finder leverandør, dato og sagsnummer med samme regler som Tommestokken, og du retter, hvis noget er forkert. Til sidst gemmes sedlen i OneDrive præcis som på pc'en:<br>
+        <span class="felt">Følgesedler/2026/december/Sag 13840/Sag 13840.pdf</span> – sat ind bagerst med bogmærke.<br>
+        Uden sagsnummer: <span class="felt">2026/december/Uden sagsnummer/Bygma 04-12-2026.pdf</span></p>
+      </div>
+
+      <div class="card">
+        <h2>Prøv læsningen</h2>
+        <p class="muted">Indsæt teksten fra en seddel og se, hvad appen finder.</p>
+        <textarea id="proeveTekst" placeholder="DAVIDSEN&#10;Følgeseddel&#10;Leveringsdato 04-12-2026&#10;Deres ref.: 13840"></textarea>
+        <div style="margin-top:8px"><button class="btn primary" id="proevKnap">Læs teksten</button></div>
+        <div id="proeveRes"></div>
+      </div>
+
+      <div class="card">
+        <h2>Lav genvejen (én gang)</h2>
+        <ol class="trin">
+          <li><b>Lav et adgangstoken.</b> Home Assistant → dit navn nederst til venstre → <b>Sikkerhed</b> → <b>Langtidsadgangstokens</b> → <b>Opret token</b>, kald den "Følgeseddel", og kopiér koden. Har du allerede en til Timer-genvejen, kan du bruge den samme.</li>
+          <li>Åbn appen <b>Genveje</b> → <b>+</b> → kald genvejen <b>Følgeseddel</b>.</li>
+          <li><b>Tag billede</b> (Kamera). Vil du hellere vælge fra Fotos, så brug <b>Vælg billeder</b>.</li>
+          <li><b>Konvertér billede</b> → Format: <b>JPEG</b>.</li>
+          <li><b>Udtræk tekst fra billede</b> → input: <i>Konverteret billede</i>.</li>
+          <li><b>Hent indhold af URL</b>:
+            <div class="kode"><code class="url" data-sti="/api/foelgeseddel/laes"></code><button class="btn small kopi">Kopiér</button></div>
+            Metode <b>POST</b>. Overskrifter: <span class="felt">Authorization</span> = <span class="felt">Bearer DIN-TOKEN</span>. Brødtekst <b>JSON</b>: <span class="felt">tekst</span> (Tekst) = <i>Tekst fra billede</i>.<br>Omdøb resultatet (tryk på det → Omdøb) til <b>Forslag</b>.</li>
+          <li><b>Spørg om input</b> (Tekst) – Spørgsmål: <i>Forslag</i> → nøgle <span class="felt">spm_leverandoer</span>. Standardsvar: <i>Forslag</i> → nøgle <span class="felt">leverandoer</span>. Omdøb til <b>Leverandør</b>.
+            <div class="muted">(Tryk på variablen Forslag i feltet → vælg <b>Ordbogsværdi</b>/“Værdi for nøgle” og skriv nøglen.)</div></li>
+          <li><b>Spørg om input</b> (Tekst) – Spørgsmål: <span class="felt">spm_dato</span>, standard: <span class="felt">dato</span>. Omdøb til <b>Dato</b>.</li>
+          <li><b>Spørg om input</b> (Tal) – Spørgsmål: <span class="felt">spm_sag</span>, standard: <span class="felt">sag</span>. Slå <b>Tillad tomt svar</b> til, hvis muligheden findes. Omdøb til <b>Sag</b>.</li>
+          <li><b>Hent indhold af URL</b>:
+            <div class="kode"><code class="url" data-sti="/api/foelgeseddel/sti"></code><button class="btn small kopi">Kopiér</button></div>
+            POST, samme Authorization-overskrift. JSON: <span class="felt">leverandoer</span> = Leverandør, <span class="felt">dato</span> = Dato, <span class="felt">sag</span> = Sag. Omdøb til <b>Placering</b>.</li>
+          <li><b>Hent fil fra mappe</b> → Mappe: din <b>Følgesedler</b>-mappe i <b>OneDrive</b> (den Tommestokken bruger). Filsti: <i>Placering</i> → <span class="felt">sti</span>. Slå <b>Fejl hvis ikke fundet</b> <b>fra</b>. Omdøb til <b>Eksisterende</b>.</li>
+          <li><b>Hent indhold af URL</b>:
+            <div class="kode"><code class="url" data-sti="/api/foelgeseddel/gem"></code><button class="btn small kopi">Kopiér</button></div>
+            POST, samme Authorization. Brødtekst <b>Formular</b>:
+            <span class="felt">billede</span> (Fil) = Konverteret billede,
+            <span class="felt">eksisterende</span> (Fil) = Eksisterende,
+            <span class="felt">leverandoer</span> = Leverandør, <span class="felt">dato</span> = Dato, <span class="felt">sag</span> = Sag.</li>
+          <li><b>Indstil navn</b> → navn: <i>Placering</i> → <span class="felt">fil</span>.</li>
+          <li><b>Gem fil</b> → slå <b>Spørg hvor</b> fra → vælg den samme <b>Følgesedler</b>-mappe i OneDrive. Understi: <i>Placering</i> → <span class="felt">mappe</span>. Slå <b>Overskriv hvis filen findes</b> til.</li>
+          <li><b>Vis meddelelse</b>: “Gemt i ” + <i>Placering</i> → <span class="felt">sti</span>.</li>
+          <li>Tryk på <b>ⓘ</b> → <b>Føj til hjemmeskærm</b>. Så er det én knap: tryk, fotografér, godkend.</li>
+        </ol>
+        <div class="note">Brug din Nabu Casa-adresse i URL'erne, så genvejen også virker ude på pladsen. Adresserne ovenfor er den adresse, du har åbnet denne side fra.</div>
+        <div class="note">På pc'en: tryk <b>Opdatér register</b> i Tommestokken, så de nye sider også kan søges frem der.</div>
+      </div>
+    </section>
+    <p class="muted" style="text-align:center;margin-top:20px" id="version"></p>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const ls = { get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+  let toastT; function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.remove("hidden"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add("hidden"),2600); }
+
+  // ============ LOGIN (samme Home Assistant-login som de andre apps) ============
+  let inFrame=false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame=true; }
+  const APP_BASE = location.origin + "/foelgeseddel-app/";
+  const CLIENT_ID = APP_BASE, REDIRECT_URI = APP_BASE + "index.html";
+  const authGet=()=>ls.get("fs_auth",null);
+  const authSet=a=>{ try{ a?localStorage.setItem("fs_auth",JSON.stringify(a)):localStorage.removeItem("fs_auth"); }catch(e){} };
+  function fetchT(url, opts, ms){ const ac=new AbortController(); const t=setTimeout(()=>ac.abort(), ms||20000); return fetch(url, Object.assign({}, opts||{}, {signal:ac.signal})).finally(()=>clearTimeout(t)); }
+  async function tokenRequest(params){
+    const r=await fetchT("/auth/token",{method:"POST",body:new URLSearchParams(params)});
+    if(!r.ok){ const e=new Error("auth "+r.status); e.status=r.status; throw e; }
+    const j=await r.json();
+    return {access_token:j.access_token, refresh_token:j.refresh_token||params.refresh_token, expires:Date.now()+(j.expires_in||1800)*1000, clientId:params.client_id};
+  }
+  async function parentToken(){
+    try{ if(!inFrame) return null; const ha=window.parent.document.querySelector("home-assistant"); const a=ha&&ha.hass&&ha.hass.auth; if(!a) return null; if(a.expired) await a.refreshAccessToken(); return a.accessToken||null; }catch(e){ return null; }
+  }
+  async function getToken(force){
+    const pt=await parentToken(); if(pt) return pt;
+    let a=authGet();
+    if(!a){ const h=ls.get("hassTokens",null); if(h&&h.refresh_token&&h.clientId) a={access_token:h.access_token,refresh_token:h.refresh_token,expires:h.expires||0,clientId:h.clientId,borrowed:true}; }
+    if(!a) return null;
+    if(!force && a.access_token && a.expires>Date.now()+30000) return a.access_token;
+    try{ const n=await tokenRequest({grant_type:"refresh_token",refresh_token:a.refresh_token,client_id:a.clientId}); if(!a.borrowed) authSet(n); return n.access_token; }
+    catch(e){ if(e.status===400||e.status===403){ if(!a.borrowed) authSet(null); return null; } throw e; }
+  }
+  function startLogin(){
+    const st=Math.random().toString(36).slice(2); try{ localStorage.setItem("fs_state",st); }catch(e){}
+    location.href="/auth/authorize?response_type=code&client_id="+encodeURIComponent(CLIENT_ID)+"&redirect_uri="+encodeURIComponent(REDIRECT_URI)+"&state="+encodeURIComponent(st);
+  }
+  async function handleLoginReturn(){
+    const q=new URLSearchParams(location.search); const code=q.get("code"); if(!code) return;
+    history.replaceState(null,"",location.pathname+location.hash);
+    let expected=null; try{ expected=localStorage.getItem("fs_state"); localStorage.removeItem("fs_state"); }catch(e){}
+    if(expected && q.get("state")!==expected){ toast("Login mislykkedes – prøv igen"); return; }
+    try{ authSet(await tokenRequest({grant_type:"authorization_code",code,client_id:CLIENT_ID})); }catch(e){ toast("Login mislykkedes – prøv igen"); }
+  }
+  async function api(path,opts={},retried){
+    const t=await getToken(retried);
+    if(!t){ const e=new Error("login"); e.login=true; throw e; }
+    const r=await fetchT(path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{Authorization:"Bearer "+t})}));
+    if(r.status===401 && !retried) return api(path,opts,true);
+    if(r.status===401){ authSet(null); const e=new Error("login"); e.login=true; throw e; }
+    return r;
+  }
+  const postJSON=(p,b)=>api(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+
+  // ============ DATA ============
+  let D = ls.get("fs_data", {sedler:[],leverandoerer:[],ignorer:[]});
+  async function hent(){
+    try{
+      const r=await api("/api/foelgeseddel/data");
+      if(!r.ok) throw new Error(r.status);
+      D=await r.json(); ls.set("fs_data",D);
+      $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+      $("#version").textContent="Følgeseddel v"+(D.version||"")+" · "+(D.bruger||"");
+      tegn();
+    }catch(e){
+      if(e.login){ $("#login").classList.remove("hidden"); $("#app").classList.add("hidden"); }
+      else { $("#app").classList.remove("hidden"); tegn(); toast("Ingen forbindelse til Home Assistant"); }
+    }
+  }
+  async function gemLev(){
+    try{ const r=await postJSON("/api/foelgeseddel/data",{leverandoerer:D.leverandoerer,ignorer:D.ignorer}); if(r.ok){ D=Object.assign(D,await r.json()); ls.set("fs_data",D); toast("Gemt"); } }
+    catch(e){ toast("Kunne ikke gemme"); }
+    tegn();
+  }
+
+  // ============ TEGN ============
+  function tegnSedler(){
+    const q=$("#soeg").value.trim().toLowerCase();
+    const liste=(D.sedler||[]).filter(s=>!q || [s.sag,s.leverandoer,s.dato,s.sti,s.tekst].join(" ").toLowerCase().includes(q));
+    if(!liste.length){ $("#sedler").innerHTML=`<p class="muted">${q?"Ingen sedler matcher.":"Ingen sedler endnu. Sæt genvejen op under <b>Genvejen</b>, og fotografér den første."}</p>`; return; }
+    $("#sedler").innerHTML=liste.map((s,i)=>`
+      <div class="seddel" data-i="${i}">
+        <div class="ikon">PDF</div>
+        <div style="flex:1;min-width:0">
+          <div class="t">${esc(s.leverandoer)} · ${esc(s.dato)}</div>
+          <div class="m">${s.sag?"Sag "+esc(s.sag):"Uden sagsnummer"} · side ${esc(s.side)} af ${esc(s.sider)}</div>
+          <div class="m">${esc(s.sti)}</div>
+          <pre class="hidden">${esc(s.tekst||"(ingen tekst)")}</pre>
+        </div>
+      </div>`).join("");
+  }
+  function tegnLev(){
+    const L=(D.leverandoerer||[]).slice().sort((a,b)=>a.navn.localeCompare(b.navn,"da"));
+    $("#levListe").innerHTML=L.map(l=>`
+      <div class="lev"><div class="txt"><div><b>${esc(l.navn)}</b></div>
+        <div class="m">${[...(l.ord||[]),...(l.cvr||[]).map(c=>"CVR "+c)].map(esc).join(" · ")||"&nbsp;"}</div></div>
+        <button class="btn small" data-ret="${esc(l.navn)}">Ret</button>
+        <button class="btn small danger" data-slet="${esc(l.navn)}">Slet</button></div>`).join("");
+    $("#ignListe").innerHTML=(D.ignorer||[]).map(x=>`<span class="chip">${esc(x)}<button data-ign="${esc(x)}" aria-label="Fjern">×</button></span>`).join("");
+  }
+  function tegnGenvej(){
+    document.querySelectorAll("code.url").forEach(c=>c.textContent=location.origin+c.dataset.sti);
+  }
+  function tegn(){ tegnSedler(); tegnLev(); tegnGenvej(); }
+
+  // ============ HÆNDELSER ============
+  document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    ["sedler","lev","genvej"].forEach(f=>$("#fane-"+f).classList.toggle("hidden",f!==b.dataset.fane));
+  });
+  $("#soeg").oninput=tegnSedler;
+  $("#sedler").onclick=e=>{ const s=e.target.closest(".seddel"); if(s) s.querySelector("pre").classList.toggle("hidden"); };
+  $("#tilfoejLev").onclick=()=>{ const n=$("#nyLev").value.trim(); if(!n) return;
+    if((D.leverandoerer||[]).some(l=>l.navn.toLowerCase()===n.toLowerCase())){ toast("Findes allerede"); return; }
+    D.leverandoerer.push({navn:n,ord:[],cvr:[]}); $("#nyLev").value=""; gemLev(); };
+  $("#tilfoejIgn").onclick=()=>{ const n=$("#nyIgn").value.trim().toLowerCase(); if(!n) return; D.ignorer=[...(D.ignorer||[]),n]; $("#nyIgn").value=""; gemLev(); };
+  $("#levListe").onclick=e=>{
+    const s=e.target.dataset.slet, r=e.target.dataset.ret;
+    if(s){ if(!confirm(`Slet leverandøren ${s}?`)) return; D.leverandoerer=D.leverandoerer.filter(l=>l.navn!==s); gemLev(); }
+    if(r){ const l=D.leverandoerer.find(x=>x.navn===r); if(!l) return;
+      const navn=prompt("Navn",l.navn); if(navn===null) return;
+      const ord=prompt("Nøgleord og hjemmesider (adskil med komma)",(l.ord||[]).join(", ")); if(ord===null) return;
+      const cvr=prompt("CVR-numre (adskil med komma)",(l.cvr||[]).join(", ")); if(cvr===null) return;
+      l.navn=navn.trim()||l.navn; l.ord=ord.split(",").map(x=>x.trim()).filter(Boolean); l.cvr=cvr.split(",").map(x=>x.replace(/\D/g,"")).filter(Boolean); gemLev(); }
+  };
+  $("#ignListe").onclick=e=>{ const x=e.target.dataset.ign; if(x){ D.ignorer=D.ignorer.filter(i=>i!==x); gemLev(); } };
+  document.addEventListener("click",e=>{ const b=e.target.closest(".kopi"); if(!b) return;
+    const t=b.previousElementSibling.textContent; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Kopieret"),()=>toast(t)); });
+  $("#proevKnap").onclick=async()=>{
+    const tekst=$("#proeveTekst").value; if(!tekst.trim()){ toast("Indsæt teksten først"); return; }
+    try{
+      const r=await postJSON("/api/foelgeseddel/laes",{tekst}); const j=await r.json();
+      const linje=(k,v,spm)=>{ const m=(spm||"").split("\n").slice(1).join(" · "); const kl=m.startsWith("✓")?"ok":"gaet";
+        return `<div class="k">${k}</div><div><b>${esc(v||"–")}</b><div class="${kl}" style="font-size:13px">${esc(m)}</div></div>`; };
+      $("#proeveRes").innerHTML=`<div class="res">${linje("Leverandør",j.leverandoer,j.spm_leverandoer)}${linje("Dato",j.dato,j.spm_dato)}${linje("Sagsnummer",j.sag,j.spm_sag)}</div>`;
+      const p=await (await postJSON("/api/foelgeseddel/sti",{leverandoer:j.leverandoer,dato:j.dato,sag:j.sag})).json();
+      $("#proeveRes").insertAdjacentHTML("beforeend",`<p class="muted" style="margin-top:10px">Gemmes som: <span class="felt">Følgesedler/${esc(p.sti)}</span></p>`);
+    }catch(e){ toast(e.login?"Log ind først":"Kunne ikke læse"); }
+  };
+  $("#loginKnap").onclick=startLogin;
+
+  if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+  tegn();
+  handleLoginReturn().then(hent);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Følgeseddel",
+        "description": "Fotografér følgesedler med en genvej på iPhonen og læg dem i Tommestokkens sagsarkiv i OneDrive. Vejledningen findes i sidemenuen under Følgeseddel."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Følgeseddel er allerede sat op."
+    }
+  }
+}
