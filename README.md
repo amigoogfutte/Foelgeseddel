@@ -6,8 +6,7 @@ Fotografér en følgeseddel på iPhonen, og læg den i **Sagsarkiv – Tommestok
 Følgesedler/
   2026/
     december/
-      Sag 13840/
-        Sag 13840.pdf            ← den nye seddel sættes bagerst, med bogmærke
+      Sag 13840.pdf              ← den nye seddel sættes bagerst, med bogmærke
       Uden sagsnummer/
         Bygma 04-12-2026.pdf
 ```

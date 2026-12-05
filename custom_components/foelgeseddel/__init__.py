@@ -2,7 +2,7 @@
 
 Genvejen på telefonen tager billedet, læser teksten og gemmer i OneDrive.
 Home Assistant finder sag, dato og leverandør, fortæller hvor sedlen skal ligge
-(År/måned/Sag 12345/Sag 12345.pdf) og sætter siden bagerst i sagens PDF med bogmærke.
+(År/måned/Sag 12345.pdf) og sætter siden bagerst i sagens PDF med bogmærke.
 """
 
 from __future__ import annotations

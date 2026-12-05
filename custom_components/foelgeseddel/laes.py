@@ -276,11 +276,11 @@ def ren_sag(s: str) -> str:
 
 def stier(leverandoer: str, d: date, sag: str) -> dict:
     """Samme mappe-kombination som Tommestokken:
-    År/måned/Sag 12345/Sag 12345.pdf   eller   År/måned/Uden sagsnummer/Leverandør dd-mm-åååå.pdf"""
+    År/måned/Sag 12345.pdf   eller   År/måned/Uden sagsnummer/Leverandør dd-mm-åååå.pdf"""
     maaned = f"{d.year}/{MAANEDER[d.month - 1]}"
     sag = ren_sag(sag)
     if sag:
-        mappe = f"{maaned}/Sag {sag}"
+        mappe = maaned                      # ingen ekstra Sag-mappe – filen hedder sagsnummeret
         fil = f"Sag {sag}.pdf"
     else:
         mappe = f"{maaned}/Uden sagsnummer"
