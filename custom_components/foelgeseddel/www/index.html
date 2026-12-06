@@ -127,25 +127,31 @@ ol.trin b{font-weight:650}
         <ol class="trin">
           <li><b>Lav et adgangstoken.</b> Home Assistant → dit navn nederst til venstre → <b>Sikkerhed</b> → <b>Langtidsadgangstokens</b> → <b>Opret token</b>, kald den "Følgeseddel", og kopiér koden. Har du allerede en til Timer-genvejen, kan du bruge den samme.</li>
           <li>Åbn appen <b>Genveje</b> → <b>+</b> → kald genvejen <b>Følgeseddel</b>.</li>
-          <li><b>Tag billede</b> (Kamera). Vil du hellere vælge fra Fotos, så brug <b>Vælg billeder</b>.</li>
-          <li><b>Konvertér billede</b> → Format: <b>JPEG</b>.</li>
-          <li><b>Udtræk tekst fra billede</b> → input: <i>Konverteret billede</i>.</li>
-          <li><b>Hent indhold af URL</b>:
+          <li><b>Tag foto</b> med bagsidekameraet.</li>
+          <li><b>Konverter</b> Foto til <b>JPEG</b>.</li>
+          <li><b>Udtræk tekst</b> fra <i>Konverteret billede</i>.</li>
+          <li><b>Hent indhold af URL-adresse</b>:
             <div class="kode"><code class="url" data-sti="/api/foelgeseddel/laes"></code><button class="btn small kopi">Kopiér</button></div>
-            Metode <b>POST</b>. Overskrifter: <span class="felt">Authorization</span> = <span class="felt">Bearer DIN-TOKEN</span>. Brødtekst <b>JSON</b>: <span class="felt">tekst</span> (Tekst) = <i>Tekst fra billede</i>.<br>Omdøb resultatet (tryk på det → Omdøb) til <b>Forslag</b>.</li>
-          <li><b>Spørg om input</b> (Tekst) – Spørgsmål: <i>Forslag</i> → nøgle <span class="felt">spm_leverandoer</span>. Standardsvar: <i>Forslag</i> → nøgle <span class="felt">leverandoer</span>. Omdøb til <b>Leverandør</b>.
-            <div class="muted">(Tryk på variablen Forslag i feltet → vælg <b>Ordbogsværdi</b>/“Værdi for nøgle” og skriv nøglen.)</div></li>
-          <li><b>Spørg om input</b> (Tekst) – Spørgsmål: <span class="felt">spm_dato</span>, standard: <span class="felt">dato</span>. Omdøb til <b>Dato</b>.</li>
-          <li><b>Spørg om input</b> (Tal) – Spørgsmål: <span class="felt">spm_sag</span>, standard: <span class="felt">sag</span>. Slå <b>Tillad tomt svar</b> til, hvis muligheden findes. Omdøb til <b>Sag</b>.</li>
-          <li><b>Hent indhold af URL</b>:
+            Metode <b>POST</b>. Headers: <span class="felt">Authorization</span> = <span class="felt">Bearer DIN-TOKEN</span>. Indhold <b>JSON</b>: <span class="felt">tekst</span> = <i>Udtrukket tekst</i>.
+            <div class="muted">Skriv adressen selv eller kopiér den herfra med knappen – sæt den ikke ind som formateret tekst, så giver genvejen fejlen "RTF-tekst".</div></li>
+          <li><b>Hent værdi i dictionary</b>: nøgle <span class="felt">leverandoer</span> i <i>Indhold af URL-adresse</i>.<br>
+            <b>Bed om tekst</b> med "Leverandør" – standardsvar: <i>Værdi i dictionary</i>.</li>
+          <li>Det samme for <span class="felt">dato</span> → <b>Bed om tekst</b> "Dato", og for <span class="felt">sag</span> → <b>Bed om tekst</b> "Sagsnummer (tomt = uden sag)".</li>
+          <li><b>Base64-kodning</b>: <b>Kod</b> <i>Konverteret billede</i> med base64.</li>
+          <li><b>Hent indhold af URL-adresse</b>:
             <div class="kode"><code class="url" data-sti="/api/foelgeseddel/arkiver"></code><button class="btn small kopi">Kopiér</button></div>
-            POST, samme Authorization. Brødtekst <b>Formular</b>:
-            <span class="felt">billede</span> (Fil) = Konverteret billede,
-            <span class="felt">leverandoer</span> = Leverandør, <span class="felt">dato</span> = Dato, <span class="felt">sag</span> = Sag. Omdøb til <b>Svar</b>.</li>
-          <li><b>Vis meddelelse</b>: <i>Svar</i> → nøgle <span class="felt">besked</span>.</li>
-          <li>Tryk på <b>ⓘ</b> → <b>Føj til hjemmeskærm</b>. Så er det én knap: tryk, fotografér, godkend.</li>
+            POST, samme Authorization. Indhold <b>Formular</b>:<br>
+            <span class="felt">billede</span> = <i>Base64-kodet</i>,
+            <span class="felt">leverandoer</span> = svaret om Leverandør,
+            <span class="felt">dato</span> = svaret om Dato,
+            <span class="felt">sag</span> = svaret om Sagsnummer.
+            <div class="muted">Vælg de tre svar med <b>Vælg variabel</b> og tryk på det rigtige "Bed om tekst" – ellers peger de alle på det samme.</div></li>
+          <li><b>Vis advarsel</b>: <i>Indhold af URL-adresse</i> → nøgle <span class="felt">besked</span>. Så står der fx "Gemt i 2026/december/Sag 13840.pdf · Side 3 af 3".</li>
+          <li>Tryk på navnet øverst → <b>Føj til hjemmeskærm</b>. Så er det én knap: tryk, fotografér, godkend.</li>
         </ol>
+        <div class="note">Home Assistant henter selv sagens PDF i OneDrive, sætter sedlen bagerst med bogmærke og gemmer den igen. Telefonen skal ikke ind i OneDrive.</div>
         <div class="note">Brug din Nabu Casa-adresse i URL'erne, så genvejen også virker ude på pladsen. Adresserne ovenfor er den adresse, du har åbnet denne side fra.</div>
+        <div class="note"><b>Appen her på hjemmeskærmen:</b> Åbn <span class="felt">/foelgeseddel-start</span> i Safari → Del-knappen → <b>Føj til hjemmeskærm</b>. Så kan du se dine sedler og leverandører som en app.</div>
         <div class="note">På pc'en: tryk <b>Opdatér register</b> i Tommestokken, så de nye sider også kan søges frem der.</div>
       </div>
     </section>
