@@ -69,7 +69,8 @@ class Arkiv:
 
     # ---------- søgning ----------
     @staticmethod
-    def soeg(poster: list[dict], q: str, lev: str, aar: str, telefon: list[dict]) -> dict:
+    def soeg(poster: list[dict], q: str, lev: str, aar: str, telefon: list[dict],
+             kendte_navne: list[str] | None = None) -> dict:
         ord_ = [o for o in (q or "").lower().split() if o]
         kendte = {(p["sti"].lower(), p["side"]) for p in poster}
         # sedler fra telefonen, som Tommestokken ikke har i registret endnu
@@ -82,12 +83,14 @@ class Arkiv:
                         "dato": s.get("dato", ""), "sag": s.get("sag", ""), "tekst": s.get("tekst", ""),
                         "_d": dt.toordinal() if dt else 0, "telefon": True})
         alle = sorted(nye + poster, key=lambda p: p["_d"], reverse=True)
+        navn = _samme_navn(alle, kendte_navne or [])
+        alle = [dict(p, lev=navn.get(_noegle(p["lev"]), p["lev"])) for p in alle]
         levs = sorted({p["lev"] for p in alle if p["lev"]}, key=str.lower)
         aarliste = sorted({str(date.fromordinal(p["_d"]).year) for p in alle if p["_d"]}, reverse=True)
         res = []
         antal = 0
         for p in alle:
-            if lev and p["lev"].lower() != lev.lower():
+            if lev and _noegle(p["lev"]) != _noegle(lev):
                 continue
             if aar and not (p["_d"] and str(date.fromordinal(p["_d"]).year) == aar):
                 continue
@@ -116,6 +119,26 @@ class Arkiv:
         if not v or v[0] < time.time():
             return None
         return v[1]
+
+
+def _noegle(navn: str) -> str:
+    """'Centrum Beslag', 'centrum  beslag ' og 'CENTRUM BESLAG' er den samme leverandør."""
+    return " ".join(str(navn or "").lower().split())
+
+
+def _samme_navn(poster: list[dict], kendte: list[str]) -> dict[str, str]:
+    """Én stavemåde pr. leverandør: den fra leverandørlisten, ellers den der bruges oftest."""
+    from collections import Counter
+
+    taelling: dict[str, Counter] = {}
+    for p in poster:
+        if p["lev"].strip():
+            taelling.setdefault(_noegle(p["lev"]), Counter())[" ".join(p["lev"].split())] += 1
+    ud = {k: c.most_common(1)[0][0] for k, c in taelling.items()}
+    for n in kendte:
+        if _noegle(n):
+            ud[_noegle(n)] = " ".join(str(n).split())
+    return ud
 
 
 def _uddrag(tekst: str, ord_: list[str]) -> str:

@@ -235,11 +235,17 @@ class GemView(HomeAssistantView):
         self.hass = hass
         self.store = store
 
+    def _kendt_navn(self, user_id: str, lev: str) -> str:
+        """Samme stavemåde som i leverandørlisten (Centrum beslag → Centrum Beslag)."""
+        n = " ".join(lev.lower().split())
+        return next((l["navn"] for l in self.store.laes(user_id).get("leverandoerer", [])
+                     if " ".join(str(l.get("navn", "")).lower().split()) == n), lev)
+
     def _gem(self, user_id: str, felter: dict, billede: bytes, eksisterende: bytes | None) -> tuple[bytes, dict]:
         from . import pdf
 
         d = laes.tolk_dato(felter.get("dato", "")) or date.today()
-        lev = laes._fin(felter.get("leverandoer", "")) or "?"
+        lev = self._kendt_navn(user_id, laes._fin(felter.get("leverandoer", "")) or "?")
         sag = laes.ren_sag(felter.get("sag", ""))
         st = laes.stier(lev, d, sag)
         ny = billede if pdf.er_pdf(billede) else pdf.foto_til_pdf(billede)
@@ -328,8 +334,9 @@ class ArkivView(HomeAssistantView):
     def _soeg(self, user_id: str, q: str, lev: str, aar: str, tving: bool) -> dict:
         od, mappe = _onedrive_for(self.hass)
         poster = self.hass.data[DOMAIN]["arkiv"].poster(od, mappe, tving)
-        telefon = self.store.laes(user_id).get("sedler", [])
-        svar = self.hass.data[DOMAIN]["arkiv"].soeg(poster, q, lev, aar, telefon)
+        data = self.store.laes(user_id)
+        kendte = [l.get("navn", "") for l in data.get("leverandoerer", []) if isinstance(l, dict)]
+        svar = self.hass.data[DOMAIN]["arkiv"].soeg(poster, q, lev, aar, data.get("sedler", []), kendte)
         svar["register_findes"] = bool(poster)
         return svar
 
@@ -424,7 +431,9 @@ class ArkiverView(GemView):
         od = self._onedrive()
         mappe = self.entry.data.get(CONF_MAPPE, STANDARD_MAPPE)
         d = laes.tolk_dato(felter.get("dato", "")) or date.today()
-        st = laes.stier(laes._fin(felter.get("leverandoer", "")) or "?", d, laes.ren_sag(felter.get("sag", "")))
+        lev = self._kendt_navn(user_id, laes._fin(felter.get("leverandoer", "")) or "?")
+        felter = {**felter, "leverandoer": lev}
+        st = laes.stier(lev, d, laes.ren_sag(felter.get("sag", "")))
         fuld = f"{mappe}/{st['sti']}"
         eksisterende = od.hent(fuld)
         samlet, info = self._gem(user_id, felter, billede, eksisterende)
