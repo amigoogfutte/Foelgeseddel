@@ -32,7 +32,7 @@ h2{margin:0 0 4px;font-size:17px}
 .btn.danger{color:var(--danger);border-color:#E3B9B1}
 input[type=text],input[type=search],textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff;font-size:16px}
 textarea{min-height:140px;line-height:1.4}
-.seddel{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--soft);cursor:pointer}
+.seddel{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--soft)}
 .seddel:first-child{border-top:none}
 .seddel .ikon{flex:0 0 40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
 .seddel .t{font-weight:650}
@@ -260,6 +260,9 @@ ol.trin b{font-weight:650}
       const r=await api("/api/foelgeseddel/data");
       if(!r.ok) throw new Error(r.status);
       D=await r.json(); ls.set("fs_data",D);
+      // ny version installeret mens appen stod åben → hent den nye side
+      if(window.__fsV && D.version && window.__fsV!==D.version){ location.reload(); return; }
+      window.__fsV=D.version;
       $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
       $("#version").textContent="Følgeseddel v"+(D.version||"")+" · "+(D.bruger||"");
       tegn(); soegArkiv();
@@ -318,6 +321,10 @@ ol.trin b{font-weight:650}
           <div class="m">${s.sag?"Sag "+esc(s.sag):"Uden sagsnummer"} · side ${esc(s.side)}</div>
           <div class="m">${esc(s.sti)}</div>
           ${s.uddrag?`<div class="u">${esc(s.uddrag)}</div>`:""}
+          <div class="knapper" style="margin-top:10px">
+            <button class="btn small" data-aabn="${i}">📄 Åbn PDF</button>
+            <button class="btn small primary" data-ret="${i}">✎ Ret</button>
+          </div>
         </div>
       </div>`).join("");
   }
@@ -356,7 +363,12 @@ ol.trin b{font-weight:650}
   $("#soeg").oninput=()=>{ clearTimeout(soegT); soegT=setTimeout(()=>soegArkiv(), 300); };
   $("#fLev").onchange=()=>soegArkiv(); $("#fAar").onchange=()=>soegArkiv();
   $("#opdaterArkiv").onclick=()=>soegArkiv(true);
-  $("#sedler").onclick=e=>{ const el=e.target.closest(".seddel"); if(el&&A) visRet(A.resultater[+el.dataset.i]); };
+  $("#sedler").onclick=e=>{
+    if(!A) return;
+    const a=e.target.closest("[data-aabn]"), r=e.target.closest("[data-ret]");
+    if(a) aabnSeddel(A.resultater[+a.dataset.aabn]);
+    else if(r) visRet(A.resultater[+r.dataset.ret]);
+  };
   // ---- ret seddel ----
   let R=null;
   const lavDato=t=>{ const m=String(t||"").trim().match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{2}|\d{4})$/)||String(t||"").trim().match(/^(\d{2})(\d{2})(\d{2}|\d{4})$/); if(!m) return ""; const y=m[3].length==2?"20"+m[3]:m[3]; return String(m[1]).padStart(2,"0")+"-"+String(m[2]).padStart(2,"0")+"-"+y; };
