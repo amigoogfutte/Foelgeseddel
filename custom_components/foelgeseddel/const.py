@@ -1,7 +1,7 @@
 """Konstanter for Følgeseddel."""
 
 DOMAIN = "foelgeseddel"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 APP_URL = "/foelgeseddel-app"
 PANEL_URL_PATH = "foelgeseddel"
 STORAGE_DIR = "foelgeseddel"

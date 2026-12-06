@@ -30,6 +30,17 @@ SIMPEL_MAX = 4 * 1024 * 1024
 BLOK = 5 * 320 * 1024  # upload-session skal være multiplum af 320 KiB
 
 
+class _IngenOmdirigering(urllib.request.HTTPRedirectHandler):
+    """OneDrive svarer på /content med en omdirigering til en færdig download-adresse.
+    Den må ikke få vores Authorization med (så svarer den 401), så vi følger den selv."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        return None
+
+
+_UDEN_OMDIR = urllib.request.build_opener(_IngenOmdirigering)
+
+
 class OneDriveFejl(Exception):
     """Fejl med en tekst, der kan vises i genvejen."""
 
@@ -109,9 +120,11 @@ class OneDrive:
             h["Authorization"] = f"Bearer {self._token()}"
         req = urllib.request.Request(url, data=data, method=method, headers=h)
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with _UDEN_OMDIR.open(req, timeout=120) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as err:
+            if err.code in (301, 302, 303, 307, 308) and method == "GET" and err.headers.get("Location"):
+                return self._kald(err.headers["Location"], "GET", auth=False)
             return err.code, err.read()
         except OSError as err:
             raise OneDriveFejl("Home Assistant kunne ikke komme i kontakt med OneDrive") from err
