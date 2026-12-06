@@ -78,6 +78,7 @@ ol.trin b{font-weight:650}
   </div>
 
   <div id="app" class="hidden">
+    <a class="btn primary" id="nySeddel" target="_top" style="width:100%;min-height:56px;font-size:18px;margin-top:12px;text-decoration:none" href="#">📷&nbsp; Fotografér følgeseddel</a>
     <div class="seg" role="tablist">
       <button data-fane="sedler" aria-pressed="true">Sedler</button>
       <button data-fane="lev" aria-pressed="false">Leverandører</button>
@@ -117,6 +118,11 @@ ol.trin b{font-weight:650}
     <!-- GENVEJ -->
     <section id="fane-genvej" class="hidden">
       <div class="card" id="odKort"></div>
+      <div class="card">
+        <h2>Knappen "Fotografér følgeseddel"</h2>
+        <p class="muted">Knappen øverst i appen starter genvejen. Skriv genvejens navn præcis som i appen Genveje. Så behøver genvejen ikke ligge på hjemmeskærmen – kun denne app.</p>
+        <input type="text" id="genvejNavn" style="margin-top:8px">
+      </div>
       <div class="card">
         <h2>Sådan virker det</h2>
         <p class="muted" style="line-height:1.45">Genvejen på iPhonen tager billedet og læser teksten. Home Assistant finder leverandør, dato og sagsnummer med samme regler som Tommestokken, og du retter, hvis noget er forkert. Til sidst henter Home Assistant sagens PDF i OneDrive, sætter sedlen bagerst og gemmer den igen – præcis som på pc'en:<br>
@@ -356,6 +362,13 @@ ol.trin b{font-weight:650}
     }catch(e){ toast(e.login?"Log ind først":"Kunne ikke læse"); }
   };
   $("#loginKnap").onclick=startLogin;
+  const genvejNavn=()=>ls.get("fs_genvej","Følgeseddel")||"Følgeseddel";
+  function saetGenvejLink(){ $("#nySeddel").href="shortcuts://run-shortcut?name="+encodeURIComponent(genvejNavn()); }
+  $("#genvejNavn").value=genvejNavn();
+  $("#genvejNavn").onchange=()=>{ ls.set("fs_genvej",$("#genvejNavn").value.trim()||"Følgeseddel"); $("#genvejNavn").value=genvejNavn(); saetGenvejLink(); toast("Gemt"); };
+  saetGenvejLink();
+  // når man kommer tilbage fra genvejen, vises den nye seddel
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && !$("#app").classList.contains("hidden")) hent(); });
 
   if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
   tegn();
