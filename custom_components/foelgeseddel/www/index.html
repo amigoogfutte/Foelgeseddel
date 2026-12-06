@@ -37,6 +37,10 @@ textarea{min-height:140px;line-height:1.4}
 .seddel .ikon{flex:0 0 40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
 .seddel .t{font-weight:650}
 .seddel .m{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+select{min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fff;font-size:16px;flex:1;min-width:0}
+.filtre{display:flex;gap:8px;margin-top:8px}
+.badge{display:inline-block;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:0 6px;font-size:12px;font-weight:600;margin-left:4px}
+.seddel .u{color:var(--muted);font-size:13px;margin-top:2px}
 .seddel pre{white-space:pre-wrap;font-size:13px;background:var(--soft);padding:10px;border-radius:10px;margin:8px 0 0;max-height:260px;overflow:auto}
 .lev{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--soft)}
 .lev:first-child{border-top:none}
@@ -84,7 +88,13 @@ ol.trin b{font-weight:650}
     <section id="fane-sedler">
       <div class="card">
         <input type="search" id="soeg" placeholder="Søg på sag, leverandør eller tekst på sedlen">
-        <div id="sedler" style="margin-top:8px"></div>
+        <div class="filtre">
+          <select id="fLev"><option value="">Alle leverandører</option></select>
+          <select id="fAar" style="flex:0 0 110px"><option value="">Alle år</option></select>
+          <button class="btn" id="opdaterArkiv" title="Hent registret igen" aria-label="Opdatér">↻</button>
+        </div>
+        <p class="muted" id="arkivStatus" style="margin:10px 0 0"></p>
+        <div id="sedler" style="margin-top:4px"></div>
       </div>
     </section>
 
@@ -223,7 +233,7 @@ ol.trin b{font-weight:650}
       D=await r.json(); ls.set("fs_data",D);
       $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
       $("#version").textContent="Følgeseddel v"+(D.version||"")+" · "+(D.bruger||"");
-      tegn();
+      tegn(); soegArkiv();
     }catch(e){
       if(e.login){ $("#login").classList.remove("hidden"); $("#app").classList.add("hidden"); }
       else { $("#app").classList.remove("hidden"); tegn(); toast("Ingen forbindelse til Home Assistant"); }
@@ -236,20 +246,61 @@ ol.trin b{font-weight:650}
   }
 
   // ============ TEGN ============
-  function tegnSedler(){
-    const q=$("#soeg").value.trim().toLowerCase();
-    const liste=(D.sedler||[]).filter(s=>!q || [s.sag,s.leverandoer,s.dato,s.sti,s.tekst].join(" ").toLowerCase().includes(q));
-    if(!liste.length){ $("#sedler").innerHTML=`<p class="muted">${q?"Ingen sedler matcher.":"Ingen sedler endnu. Sæt genvejen op under <b>Genvejen</b>, og fotografér den første."}</p>`; return; }
-    $("#sedler").innerHTML=liste.map((s,i)=>`
+  // ============ ARKIV (hele Tommestokkens register i OneDrive) ============
+  let A = ls.get("fs_arkiv", null), soegT, soegNr = 0;
+  function fyldValg(sel, vaerdier, foerste){
+    const nu = sel.value;
+    sel.innerHTML = `<option value="">${foerste}</option>` + (vaerdier||[]).map(v=>`<option>${esc(v)}</option>`).join("");
+    if((vaerdier||[]).includes(nu)) sel.value = nu;
+  }
+  async function soegArkiv(opdater){
+    const nr = ++soegNr;
+    const q = new URLSearchParams({q:$("#soeg").value.trim(), lev:$("#fLev").value, aar:$("#fAar").value});
+    if(opdater) q.set("opdater","1");
+    $("#arkivStatus").textContent = "Søger …";
+    try{
+      const r = await api("/api/foelgeseddel/arkiv?"+q);
+      const j = await r.json();
+      if(nr !== soegNr) return;
+      if(!r.ok){ $("#arkivStatus").textContent = j.fejl || "Kunne ikke søge i arkivet"; return; }
+      A = j; ls.set("fs_arkiv", j); tegnSedler();
+    }catch(e){
+      if(nr !== soegNr) return;
+      $("#arkivStatus").textContent = e.login ? "Log ind først" : "Ingen forbindelse – viser sidste søgning";
+      if(A) tegnSedler(true);
+    }
+  }
+  function tegnSedler(gammel){
+    if(!A){ $("#sedler").innerHTML = ""; return; }
+    fyldValg($("#fLev"), A.leverandoerer, "Alle leverandører");
+    fyldValg($("#fAar"), A.aar, "Alle år");
+    if(!gammel){
+      let t = A.register_findes ? `${A.antal} af ${A.i_alt} sedler` : "Tommestokkens register blev ikke fundet i OneDrive – kun sedler fra telefonen vises.";
+      if(A.antal > A.resultater.length) t += ` · viser de ${A.resultater.length} nyeste`;
+      if(A.ikke_i_register) t += ` · ${A.ikke_i_register} fra telefonen er ikke i registret endnu – tryk "Opdatér register" i Tommestokken`;
+      $("#arkivStatus").textContent = t;
+    }
+    if(!A.resultater.length){ $("#sedler").innerHTML = `<p class="muted">Ingen sedler matcher.</p>`; return; }
+    $("#sedler").innerHTML = A.resultater.map((s,i)=>`
       <div class="seddel" data-i="${i}">
-        <div class="ikon">PDF</div>
+        <div class="ikon">${/\.pdf$/i.test(s.sti)?"PDF":"BIL"}</div>
         <div style="flex:1;min-width:0">
-          <div class="t">${esc(s.leverandoer)} · ${esc(s.dato)}</div>
-          <div class="m">${s.sag?"Sag "+esc(s.sag):"Uden sagsnummer"} · side ${esc(s.side)} af ${esc(s.sider)}</div>
+          <div class="t">${esc(s.lev||"Ukendt leverandør")} · ${esc(s.dato||"uden dato")}${s.telefon?'<span class="badge">fra telefonen</span>':''}</div>
+          <div class="m">${s.sag?"Sag "+esc(s.sag):"Uden sagsnummer"} · side ${esc(s.side)}</div>
           <div class="m">${esc(s.sti)}</div>
-          <pre class="hidden">${esc(s.tekst||"(ingen tekst)")}</pre>
+          ${s.uddrag?`<div class="u">${esc(s.uddrag)}</div>`:""}
         </div>
       </div>`).join("");
+  }
+  async function aabnSeddel(s){
+    const vindue = window.open("", "_blank");
+    try{
+      const r = await postJSON("/api/foelgeseddel/pdf-link", {sti:s.sti});
+      const j = await r.json();
+      if(!r.ok) throw new Error();
+      const url = location.origin + j.url + (/\.pdf$/i.test(s.sti) ? "#page="+s.side : "");
+      if(vindue) vindue.location.href = url; else location.href = url;
+    }catch(e){ if(vindue) vindue.close(); toast("Kunne ikke åbne sedlen"); }
   }
   function tegnLev(){
     const L=(D.leverandoerer||[]).slice().sort((a,b)=>a.navn.localeCompare(b.navn,"da"));
@@ -273,8 +324,10 @@ ol.trin b{font-weight:650}
     document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
     ["sedler","lev","genvej"].forEach(f=>$("#fane-"+f).classList.toggle("hidden",f!==b.dataset.fane));
   });
-  $("#soeg").oninput=tegnSedler;
-  $("#sedler").onclick=e=>{ const s=e.target.closest(".seddel"); if(s) s.querySelector("pre").classList.toggle("hidden"); };
+  $("#soeg").oninput=()=>{ clearTimeout(soegT); soegT=setTimeout(()=>soegArkiv(), 300); };
+  $("#fLev").onchange=()=>soegArkiv(); $("#fAar").onchange=()=>soegArkiv();
+  $("#opdaterArkiv").onclick=()=>soegArkiv(true);
+  $("#sedler").onclick=e=>{ const el=e.target.closest(".seddel"); if(el&&A) aabnSeddel(A.resultater[+el.dataset.i]); };
   $("#tilfoejLev").onclick=()=>{ const n=$("#nyLev").value.trim(); if(!n) return;
     if((D.leverandoerer||[]).some(l=>l.navn.toLowerCase()===n.toLowerCase())){ toast("Findes allerede"); return; }
     D.leverandoerer.push({navn:n,ord:[],cvr:[]}); $("#nyLev").value=""; gemLev(); };

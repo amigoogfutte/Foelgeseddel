@@ -297,6 +297,114 @@ class GemView(HomeAssistantView):
         })
 
 
+def _onedrive_for(hass: HomeAssistant):
+    from . import onedrive
+
+    entry = hass.data[DOMAIN]["entry"]
+    noegle = entry.data.get(CONF_NOEGLE)
+    if not noegle:
+        raise onedrive.OneDriveFejl("OneDrive er ikke forbundet. Gå til Indstillinger → Enheder og tjenester "
+                                    "→ Følgeseddel → Konfigurer")
+
+    def gem_noegle(n: dict) -> None:
+        def opdater() -> None:
+            hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_NOEGLE: n})
+        hass.loop.call_soon_threadsafe(opdater)
+
+    return onedrive.OneDrive(noegle, gem_noegle), entry.data.get(CONF_MAPPE, STANDARD_MAPPE)
+
+
+class ArkivView(HomeAssistantView):
+    """GET ?q=&lev=&aar=&opdater=1 → søg i hele arkivet (Tommestokkens register + nye fra telefonen)."""
+
+    url = "/api/foelgeseddel/arkiv"
+    name = "api:foelgeseddel:arkiv"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant, store: Store) -> None:
+        self.hass = hass
+        self.store = store
+
+    def _soeg(self, user_id: str, q: str, lev: str, aar: str, tving: bool) -> dict:
+        od, mappe = _onedrive_for(self.hass)
+        poster = self.hass.data[DOMAIN]["arkiv"].poster(od, mappe, tving)
+        telefon = self.store.laes(user_id).get("sedler", [])
+        svar = self.hass.data[DOMAIN]["arkiv"].soeg(poster, q, lev, aar, telefon)
+        svar["register_findes"] = bool(poster)
+        return svar
+
+    async def get(self, request: web.Request) -> web.Response:
+        from . import onedrive
+
+        q = request.query
+        try:
+            svar = await self.hass.async_add_executor_job(
+                self._soeg, request["hass_user"].id, q.get("q", "")[:200], q.get("lev", "")[:80],
+                q.get("aar", "")[:4], q.get("opdater") == "1")
+        except onedrive.OneDriveFejl as err:
+            return self.json({"fejl": str(err)}, 502)
+        return self.json(svar)
+
+
+class PdfLinkView(HomeAssistantView):
+    """POST {"sti"} → kort engangs-adresse, som Safari kan åbne uden login."""
+
+    url = "/api/foelgeseddel/pdf-link"
+    name = "api:foelgeseddel:pdf-link"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def post(self, request: web.Request) -> web.Response:
+        from . import arkiv
+
+        try:
+            body = json.loads((await request.read()) or b"{}")
+        except ValueError:
+            body = {}
+        sti = arkiv.sikker_sti(str(body.get("sti") or "") if isinstance(body, dict) else "")
+        if not sti:
+            return self.json_message("Ugyldig fil", 400)
+        t = self.hass.data[DOMAIN]["arkiv"].nyt_link(sti)
+        return self.json({"url": f"/foelgeseddel-pdf/{t}"})
+
+
+class PdfView(HomeAssistantView):
+    """GET /foelgeseddel-pdf/<engangsnøgle> → filen fra OneDrive."""
+
+    url = "/foelgeseddel-pdf/{noegle}"
+    name = "foelgeseddel:pdf"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, noegle: str) -> web.Response:
+        from . import onedrive
+
+        sti = self.hass.data[DOMAIN]["arkiv"].link(noegle)
+        if not sti:
+            return web.Response(status=404, text="Linket er udløbet – tryk på sedlen igen i appen.")
+
+        def hent() -> bytes | None:
+            od, mappe = _onedrive_for(self.hass)
+            return od.hent(f"{mappe}/{sti}")
+
+        try:
+            data = await self.hass.async_add_executor_job(hent)
+        except onedrive.OneDriveFejl as err:
+            return web.Response(status=502, text=str(err))
+        if data is None:
+            return web.Response(status=404, text="Filen findes ikke længere i OneDrive.")
+        navn = sti.rsplit("/", 1)[-1]
+        typ = "application/pdf" if navn.lower().endswith(".pdf") else (
+            "image/png" if navn.lower().endswith(".png") else "image/jpeg")
+        return web.Response(body=data, content_type=typ, headers={
+            "Content-Disposition": "inline; filename*=UTF-8''" + quote(navn),
+            "Cache-Control": "private, max-age=300"})
+
+
 class ArkiverView(GemView):
     """POST formular fra genvejen: billede, leverandoer, dato, sag.
     Home Assistant henter sagens PDF i OneDrive, sætter sedlen bagerst og gemmer den igen.
@@ -310,19 +418,7 @@ class ArkiverView(GemView):
         return self.hass.data[DOMAIN]["entry"]
 
     def _onedrive(self):
-        from . import onedrive
-
-        noegle = self.entry.data.get(CONF_NOEGLE)
-        if not noegle:
-            raise onedrive.OneDriveFejl("OneDrive er ikke forbundet. Gå til Indstillinger → Enheder og tjenester "
-                                        "→ Følgeseddel → Konfigurer")
-
-        def gem_noegle(n: dict) -> None:
-            def opdater() -> None:
-                self.hass.config_entries.async_update_entry(self.entry, data={**self.entry.data, CONF_NOEGLE: n})
-            self.hass.loop.call_soon_threadsafe(opdater)
-
-        return onedrive.OneDrive(noegle, gem_noegle)
+        return _onedrive_for(self.hass)[0]
 
     def _arkiver(self, user_id: str, felter: dict, billede: bytes) -> dict:
         od = self._onedrive()
@@ -427,9 +523,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     data = hass.data.setdefault(DOMAIN, {})
     data["entry"] = entry
+    if "arkiv" not in data:
+        from .arkiv import Arkiv
+        data["arkiv"] = Arkiv()
     if not data.get("http_registered"):
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
-        for view in (LaesView(hass, store), StiView(), GemView(hass, store), ArkiverView(hass, store), DataView(hass, store), AppRedirectView()):
+        for view in (LaesView(hass, store), StiView(), GemView(hass, store), ArkiverView(hass, store), ArkivView(hass, store),
+                     PdfLinkView(hass), PdfView(hass), DataView(hass, store), AppRedirectView()):
             hass.http.register_view(view)
         data["http_registered"] = True
 
