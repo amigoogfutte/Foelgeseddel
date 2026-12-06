@@ -1,14 +1,21 @@
 {
   "domain": "foelgeseddel",
   "name": "Følgeseddel",
-  "codeowners": ["@amigoogfutte"],
+  "codeowners": [
+    "@amigoogfutte"
+  ],
   "config_flow": true,
-  "dependencies": ["http", "frontend"],
+  "dependencies": [
+    "http",
+    "frontend"
+  ],
   "documentation": "https://github.com/amigoogfutte/Foelgeseddel",
   "integration_type": "service",
-  "iot_class": "local_push",
+  "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/amigoogfutte/Foelgeseddel/issues",
-  "requirements": ["pypdf>=4.0.0"],
+  "requirements": [
+    "pypdf>=4.0.0"
+  ],
   "single_config_entry": true,
-  "version": "0.1.2"
+  "version": "0.2.0"
 }

@@ -106,9 +106,10 @@ ol.trin b{font-weight:650}
 
     <!-- GENVEJ -->
     <section id="fane-genvej" class="hidden">
+      <div class="card" id="odKort"></div>
       <div class="card">
         <h2>Sådan virker det</h2>
-        <p class="muted" style="line-height:1.45">Genvejen på iPhonen tager billedet og læser teksten. Home Assistant finder leverandør, dato og sagsnummer med samme regler som Tommestokken, og du retter, hvis noget er forkert. Til sidst gemmes sedlen i OneDrive præcis som på pc'en:<br>
+        <p class="muted" style="line-height:1.45">Genvejen på iPhonen tager billedet og læser teksten. Home Assistant finder leverandør, dato og sagsnummer med samme regler som Tommestokken, og du retter, hvis noget er forkert. Til sidst henter Home Assistant sagens PDF i OneDrive, sætter sedlen bagerst og gemmer den igen – præcis som på pc'en:<br>
         <span class="felt">Følgesedler/2026/december/Sag 13840.pdf</span> – sat ind bagerst med bogmærke.<br>
         Uden sagsnummer: <span class="felt">2026/december/Uden sagsnummer/Bygma 04-12-2026.pdf</span></p>
       </div>
@@ -137,18 +138,11 @@ ol.trin b{font-weight:650}
           <li><b>Spørg om input</b> (Tekst) – Spørgsmål: <span class="felt">spm_dato</span>, standard: <span class="felt">dato</span>. Omdøb til <b>Dato</b>.</li>
           <li><b>Spørg om input</b> (Tal) – Spørgsmål: <span class="felt">spm_sag</span>, standard: <span class="felt">sag</span>. Slå <b>Tillad tomt svar</b> til, hvis muligheden findes. Omdøb til <b>Sag</b>.</li>
           <li><b>Hent indhold af URL</b>:
-            <div class="kode"><code class="url" data-sti="/api/foelgeseddel/sti"></code><button class="btn small kopi">Kopiér</button></div>
-            POST, samme Authorization-overskrift. JSON: <span class="felt">leverandoer</span> = Leverandør, <span class="felt">dato</span> = Dato, <span class="felt">sag</span> = Sag. Omdøb til <b>Placering</b>.</li>
-          <li><b>Hent fil fra mappe</b> → Mappe: din <b>Følgesedler</b>-mappe i <b>OneDrive</b> (den Tommestokken bruger). Filsti: <i>Placering</i> → <span class="felt">sti</span>. Slå <b>Fejl hvis ikke fundet</b> <b>fra</b>. Omdøb til <b>Eksisterende</b>.</li>
-          <li><b>Hent indhold af URL</b>:
-            <div class="kode"><code class="url" data-sti="/api/foelgeseddel/gem"></code><button class="btn small kopi">Kopiér</button></div>
+            <div class="kode"><code class="url" data-sti="/api/foelgeseddel/arkiver"></code><button class="btn small kopi">Kopiér</button></div>
             POST, samme Authorization. Brødtekst <b>Formular</b>:
             <span class="felt">billede</span> (Fil) = Konverteret billede,
-            <span class="felt">eksisterende</span> (Fil) = Eksisterende,
-            <span class="felt">leverandoer</span> = Leverandør, <span class="felt">dato</span> = Dato, <span class="felt">sag</span> = Sag.</li>
-          <li><b>Indstil navn</b> → navn: <i>Placering</i> → <span class="felt">fil</span>.</li>
-          <li><b>Gem fil</b> → slå <b>Spørg hvor</b> fra → vælg den samme <b>Følgesedler</b>-mappe i OneDrive. Understi: <i>Placering</i> → <span class="felt">mappe</span>. Slå <b>Overskriv hvis filen findes</b> til.</li>
-          <li><b>Vis meddelelse</b>: “Gemt i ” + <i>Placering</i> → <span class="felt">sti</span>.</li>
+            <span class="felt">leverandoer</span> = Leverandør, <span class="felt">dato</span> = Dato, <span class="felt">sag</span> = Sag. Omdøb til <b>Svar</b>.</li>
+          <li><b>Vis meddelelse</b>: <i>Svar</i> → nøgle <span class="felt">besked</span>.</li>
           <li>Tryk på <b>ⓘ</b> → <b>Føj til hjemmeskærm</b>. Så er det én knap: tryk, fotografér, godkend.</li>
         </ol>
         <div class="note">Brug din Nabu Casa-adresse i URL'erne, så genvejen også virker ude på pladsen. Adresserne ovenfor er den adresse, du har åbnet denne side fra.</div>
@@ -262,6 +256,9 @@ ol.trin b{font-weight:650}
   }
   function tegnGenvej(){
     document.querySelectorAll("code.url").forEach(c=>c.textContent=location.origin+c.dataset.sti);
+    $("#odKort").innerHTML = D.onedrive
+      ? `<h2>OneDrive</h2><p class="ok">✓ Forbundet – sedlerne gemmes i <span class="felt">${esc(D.mappe||"")}</span></p>`
+      : `<h2>OneDrive</h2><p class="gaet">Ikke forbundet endnu.</p><p class="muted">Indstillinger → Enheder og tjenester → <b>Følgeseddel</b> → <b>Konfigurer</b>, og indsæt nøglen fra <code>rclone authorize "onedrive"</code>.</p>`;
   }
   function tegn(){ tegnSedler(); tegnLev(); tegnGenvej(); }
 

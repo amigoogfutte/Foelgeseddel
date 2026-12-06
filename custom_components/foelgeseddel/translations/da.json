@@ -3,11 +3,29 @@
     "step": {
       "user": {
         "title": "Følgeseddel",
-        "description": "Fotografér følgesedler med en genvej på iPhonen og læg dem i Tommestokkens sagsarkiv i OneDrive. Vejledningen findes i sidemenuen under Følgeseddel."
+        "description": "Fotografér følgesedler med en genvej på iPhonen og læg dem i Tommestokkens sagsarkiv i OneDrive. Bagefter: tryk Konfigurer og forbind OneDrive."
       }
     },
     "abort": {
       "single_instance_allowed": "Følgeseddel er allerede sat op."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "OneDrive",
+        "description": "{status}\n\nPå pc'en: kør `rclone authorize \"onedrive\"`, log ind med den Microsoft-konto, hvor følgesedlerne ligger, og kopiér hele linjen, der indeholder access_token (fra den første krøllede parentes til den sidste). Sæt den ind herunder. Lad feltet være tomt for at beholde den nuværende nøgle.\n\n{fejltekst}",
+        "data": {
+          "onedrive_noegle": "Nøgle fra rclone",
+          "onedrive_mappe": "Følgeseddel-mappen i OneDrive"
+        },
+        "data_description": {
+          "onedrive_mappe": "Stien fra roden af din OneDrive, fx 1mk Ondrive/Følgeseddel"
+        }
+      }
+    },
+    "error": {
+      "onedrive": "OneDrive kunne ikke bruges – se teksten ovenfor."
     }
   }
 }

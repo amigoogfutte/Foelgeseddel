@@ -1,8 +1,8 @@
 """Følgeseddel: fotografér en følgeseddel på iPhonen og læg den i Tommestokkens sagsarkiv i OneDrive.
 
-Genvejen på telefonen tager billedet, læser teksten og gemmer i OneDrive.
-Home Assistant finder sag, dato og leverandør, fortæller hvor sedlen skal ligge
-(År/måned/Sag 12345.pdf) og sætter siden bagerst i sagens PDF med bogmærke.
+Genvejen på telefonen tager billedet og læser teksten. Home Assistant finder sag, dato
+og leverandør, henter sagens PDF direkte i OneDrive (År/måned/Sag 12345.pdf), sætter
+siden bagerst med bogmærke og lægger den tilbage. Telefonen skal ikke ind i OneDrive.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from . import laes
-from .const import APP_URL, DOMAIN, MAX_FIL_BYTES, PANEL_URL_PATH, STORAGE_DIR, TIMER_DIR, VERSION
+from .const import APP_URL, CONF_MAPPE, CONF_NOEGLE, DOMAIN, STANDARD_MAPPE, MAX_FIL_BYTES, PANEL_URL_PATH, STORAGE_DIR, TIMER_DIR, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 _USER_RE = re.compile(r"^[A-Za-z0-9]{8,64}$")
@@ -277,6 +277,75 @@ class GemView(HomeAssistantView):
         })
 
 
+class ArkiverView(GemView):
+    """POST formular fra genvejen: billede, leverandoer, dato, sag.
+    Home Assistant henter sagens PDF i OneDrive, sætter sedlen bagerst og gemmer den igen.
+    Svarer med JSON {"besked", "sti", "side", "sider"}."""
+
+    url = "/api/foelgeseddel/arkiver"
+    name = "api:foelgeseddel:arkiver"
+
+    @property
+    def entry(self) -> ConfigEntry:
+        return self.hass.data[DOMAIN]["entry"]
+
+    def _onedrive(self):
+        from . import onedrive
+
+        noegle = self.entry.data.get(CONF_NOEGLE)
+        if not noegle:
+            raise onedrive.OneDriveFejl("OneDrive er ikke forbundet. Gå til Indstillinger → Enheder og tjenester "
+                                        "→ Følgeseddel → Konfigurer")
+
+        def gem_noegle(n: dict) -> None:
+            def opdater() -> None:
+                self.hass.config_entries.async_update_entry(self.entry, data={**self.entry.data, CONF_NOEGLE: n})
+            self.hass.loop.call_soon_threadsafe(opdater)
+
+        return onedrive.OneDrive(noegle, gem_noegle)
+
+    def _arkiver(self, user_id: str, felter: dict, billede: bytes) -> dict:
+        od = self._onedrive()
+        mappe = self.entry.data.get(CONF_MAPPE, STANDARD_MAPPE)
+        d = laes.tolk_dato(felter.get("dato", "")) or date.today()
+        st = laes.stier(laes._fin(felter.get("leverandoer", "")) or "?", d, laes.ren_sag(felter.get("sag", "")))
+        fuld = f"{mappe}/{st['sti']}"
+        eksisterende = od.hent(fuld)
+        samlet, info = self._gem(user_id, felter, billede, eksisterende)
+        od.gem(fuld, samlet)
+        ny = "Ny PDF" if not eksisterende else f"Side {info['side']} af {info['sider']}"
+        return {"besked": f"Gemt i {info['sti']}\n{ny}", "sti": info["sti"],
+                "side": info["side"], "sider": info["sider"]}
+
+    async def post(self, request: web.Request) -> web.Response:
+        from . import onedrive
+
+        if request.content_length and request.content_length > 2 * MAX_FIL_BYTES:
+            return self.json_message("Billedet er for stort", 413)
+        try:
+            form = await request.post()
+        except ValueError:
+            return self.json_message("Genvejen sendte noget, jeg ikke forstod", 400)
+        v = form.get("billede")
+        billede = None if v is None or isinstance(v, str) else v.file.read(MAX_FIL_BYTES + 1)
+        if not billede:
+            return self.json_message("Der kom intet billede med", 400)
+        if len(billede) > MAX_FIL_BYTES:
+            return self.json_message("Billedet er for stort", 413)
+        if not (billede[:2] == b"\xff\xd8" or billede[:8] == b"\x89PNG\r\n\x1a\n" or billede[:5] == b"%PDF-"):
+            return self.json_message("Billedet skal være JPEG – tilføj 'Konvertér billede' (JPEG) i genvejen", 400)
+        alle = _ren_noegler({k: v for k, v in form.items() if isinstance(v, str)})
+        felter = {k: str(alle.get(k) or "") for k in ("leverandoer", "dato", "sag")}
+        try:
+            svar = await self.hass.async_add_executor_job(self._arkiver, request["hass_user"].id, felter, billede)
+        except onedrive.OneDriveFejl as err:
+            return self.json({"besked": f"Ikke gemt: {err}", "fejl": str(err)}, 502)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Kunne ikke gemme følgesedlen i OneDrive")
+            return self.json({"besked": "Ikke gemt – se loggen i Home Assistant", "fejl": "ukendt"}, 500)
+        return self.json(svar)
+
+
 class DataView(HomeAssistantView):
     """GET: seneste sedler og leverandører til web-siden. POST: gem rettede leverandører/ignorer-liste."""
 
@@ -291,7 +360,10 @@ class DataView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         u = request["hass_user"]
         d = await self.hass.async_add_executor_job(self.store.laes, u.id)
-        return self.json({**d, "bruger": u.name, "version": VERSION})
+        entry = next(iter(self.hass.config_entries.async_entries(DOMAIN)), None)
+        od = bool(entry and entry.data.get(CONF_NOEGLE))
+        return self.json({**d, "bruger": u.name, "version": VERSION, "onedrive": od,
+                          "mappe": (entry.data.get(CONF_MAPPE, STANDARD_MAPPE) if entry else STANDARD_MAPPE)})
 
     async def post(self, request: web.Request) -> web.Response:
         b = _json_body(await request.read())
@@ -331,9 +403,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.async_add_executor_job(store.ensure)
 
     data = hass.data.setdefault(DOMAIN, {})
+    data["entry"] = entry
     if not data.get("http_registered"):
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
-        for view in (LaesView(hass, store), StiView(), GemView(hass, store), DataView(hass, store), AppRedirectView()):
+        for view in (LaesView(hass, store), StiView(), GemView(hass, store), ArkiverView(hass, store), DataView(hass, store), AppRedirectView()):
             hass.http.register_view(view)
         data["http_registered"] = True
 
