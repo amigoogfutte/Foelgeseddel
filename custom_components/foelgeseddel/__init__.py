@@ -135,6 +135,26 @@ def _sag_tekst(nr: str, info: dict | None) -> str:
     return t
 
 
+def _find_billede(form) -> bytes | None:
+    """Billedet fra genvejen: som fil i feltet 'billede' (eller en hvilken som helst fil),
+    eller som Base64-tekst i 'billede'."""
+    import base64
+    import binascii
+
+    v = form.get("billede")
+    if v is not None and not isinstance(v, str):
+        return v.file.read(MAX_FIL_BYTES + 1) or None
+    for k, f in form.items():
+        if not isinstance(f, str):
+            return f.file.read(MAX_FIL_BYTES + 1) or None
+    if isinstance(v, str) and len(v) > 200:
+        try:
+            return base64.b64decode(re.sub(r"\s", "", v.split(",", 1)[-1]), validate=False) or None
+        except (binascii.Error, ValueError):
+            return None
+    return None
+
+
 class LaesView(HomeAssistantView):
     """POST {"tekst": "..."} fra genvejen → forslag til leverandør, dato og sag + færdige spørgsmål."""
 
@@ -326,10 +346,13 @@ class ArkiverView(GemView):
             form = await request.post()
         except ValueError:
             return self.json_message("Genvejen sendte noget, jeg ikke forstod", 400)
-        v = form.get("billede")
-        billede = None if v is None or isinstance(v, str) else v.file.read(MAX_FIL_BYTES + 1)
+        billede = _find_billede(form)
         if not billede:
-            return self.json_message("Der kom intet billede med", 400)
+            modtaget = ", ".join(
+                f"{k}={'fil' if not isinstance(v, str) else repr(v[:30])}" for k, v in form.items()) or "ingenting"
+            _LOGGER.warning("Følgeseddel: intet billede i formularen. Modtog: %s", modtaget)
+            return self.json({"besked": f"Der kom intet billede med.\nModtog: {modtaget}",
+                              "message": "Der kom intet billede med"}, 400)
         if len(billede) > MAX_FIL_BYTES:
             return self.json_message("Billedet er for stort", 413)
         if not (billede[:2] == b"\xff\xd8" or billede[:8] == b"\x89PNG\r\n\x1a\n" or billede[:5] == b"%PDF-"):
