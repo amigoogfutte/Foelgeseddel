@@ -170,3 +170,9 @@ class OneDrive:
                 raise OneDriveFejl(f"Upload af {sti} stoppede ({kode})")
             i += len(stk)
         return json.loads(body)
+
+    def slet(self, sti: str) -> None:
+        """Lægger filen i OneDrives papirkurv."""
+        kode, _ = self._kald(sti_url(sti), "DELETE")
+        if kode not in (204, 404):
+            raise OneDriveFejl(f"Kunne ikke slette {sti} i OneDrive ({kode})")

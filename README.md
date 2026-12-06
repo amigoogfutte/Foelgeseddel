@@ -17,7 +17,7 @@ Følgesedler/
 - Du godkender eller retter de tre felter, før der gemmes.
 - Leverandører læres (navn, hjemmeside og CVR), når du gemmer.
 
-Fanen **Sedler** søger i *hele* arkivet: Home Assistant læser Tommestokkens `foelgesedler-register.json` i OneDrive (opdateres med **Opdatér register** i Tommestokken). Sedler fra telefonen, som registret ikke har endnu, vises også. Tryk på en seddel for at åbne PDF'en.
+Fanen **Sedler** søger i *hele* arkivet: Home Assistant læser Tommestokkens `foelgesedler-register.json` i OneDrive (opdateres med **Opdatér register** i Tommestokken). Sedler fra telefonen, som registret ikke har endnu, vises også. Tryk på en seddel for at rette leverandør, dato eller sag (som 'Ret seddel' i Tommestokken: ændres sag eller dato, flyttes siden til den rigtige sags-PDF, og registret rettes med) eller åbne PDF'en.
 
 Hver bruger i Home Assistant har sine egne leverandører.
 
@@ -39,6 +39,7 @@ Alle kræver `Authorization: Bearer <langtidsadgangstoken>`.
 | `POST /api/foelgeseddel/laes` | JSON `{"tekst"}` | `leverandoer`, `dato`, `sag` + færdige spørgsmål `spm_leverandoer`, `spm_dato`, `spm_sag` |
 | `POST /api/foelgeseddel/sti` | JSON `{"leverandoer","dato","sag"}` | `mappe`, `fil`, `sti` (i forhold til Følgesedler-mappen) |
 | `GET /api/foelgeseddel/arkiv?q=&lev=&aar=` | – | Søgning i hele arkivet |
+| `POST /api/foelgeseddel/ret` | JSON `sti`, `side`, `leverandoer`, `dato`, `sag` | Sedlens nye `sti` og `side` |
 | `POST /api/foelgeseddel/arkiver` | Formular: `billede` (JPEG/PNG/PDF), `leverandoer`, `dato`, `sag` | JSON `besked`, `sti`, `side`, `sider` – gemt direkte i OneDrive |
 | `POST /api/foelgeseddel/gem` (gammel) | Formular: `billede` (JPEG/PNG/PDF), `eksisterende` (sagens PDF, hvis den findes), `leverandoer`, `dato`, `sag` | Den samlede PDF |
 

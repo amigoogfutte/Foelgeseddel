@@ -41,6 +41,10 @@ select{min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0
 .filtre{display:flex;gap:8px;margin-top:8px}
 .badge{display:inline-block;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:0 6px;font-size:12px;font-weight:600;margin-left:4px}
 .seddel .u{color:var(--muted);font-size:13px;margin-top:2px}
+.ark{position:fixed;inset:0;background:rgba(20,22,35,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.ark>.card{width:100%;max-width:560px;margin:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.ark label{display:block;font-weight:650;font-size:14px;margin:12px 0 4px}
+.knapper{display:flex;gap:8px;margin-top:16px}.knapper .btn{flex:1}
 .seddel pre{white-space:pre-wrap;font-size:13px;background:var(--soft);padding:10px;border-radius:10px;margin:8px 0 0;max-height:260px;overflow:auto}
 .lev{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--soft)}
 .lev:first-child{border-top:none}
@@ -175,6 +179,25 @@ ol.trin b{font-weight:650}
   </div>
 </div>
 <div id="toast" class="toast hidden"></div>
+<div id="retArk" class="ark hidden">
+  <div class="card">
+    <h2 style="margin:0">Ret følgeseddel</h2>
+    <div class="muted" id="retSti" style="margin-top:4px;overflow-wrap:anywhere"></div>
+    <label for="retLev">Leverandør</label>
+    <input type="text" id="retLev" list="levListeData" autocomplete="off">
+    <datalist id="levListeData"></datalist>
+    <label for="retDato">Dato (dd-mm-åååå)</label>
+    <input type="text" id="retDato" inputmode="numeric" autocomplete="off">
+    <label for="retSag">Sagsnummer (tomt = uden sag)</label>
+    <input type="text" id="retSag" inputmode="numeric" autocomplete="off">
+    <div class="note" id="retInfo" style="background:var(--accent-soft);color:var(--ink)"></div>
+    <div class="knapper">
+      <button class="btn" id="retAabn">Åbn PDF</button>
+      <button class="btn primary" id="retGem">Gem</button>
+    </div>
+    <div class="knapper" style="margin-top:8px"><button class="btn" id="retLuk">Luk</button></div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -333,7 +356,45 @@ ol.trin b{font-weight:650}
   $("#soeg").oninput=()=>{ clearTimeout(soegT); soegT=setTimeout(()=>soegArkiv(), 300); };
   $("#fLev").onchange=()=>soegArkiv(); $("#fAar").onchange=()=>soegArkiv();
   $("#opdaterArkiv").onclick=()=>soegArkiv(true);
-  $("#sedler").onclick=e=>{ const el=e.target.closest(".seddel"); if(el&&A) aabnSeddel(A.resultater[+el.dataset.i]); };
+  $("#sedler").onclick=e=>{ const el=e.target.closest(".seddel"); if(el&&A) visRet(A.resultater[+el.dataset.i]); };
+  // ---- ret seddel ----
+  let R=null;
+  const lavDato=t=>{ const m=String(t||"").trim().match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{2}|\d{4})$/)||String(t||"").trim().match(/^(\d{2})(\d{2})(\d{2}|\d{4})$/); if(!m) return ""; const y=m[3].length==2?"20"+m[3]:m[3]; return String(m[1]).padStart(2,"0")+"-"+String(m[2]).padStart(2,"0")+"-"+y; };
+  function retInfo(){
+    if(!R) return;
+    const d=lavDato($("#retDato").value), sag=$("#retSag").value.trim(), lev=$("#retLev").value.trim();
+    if(!d){ $("#retInfo").textContent="Skriv datoen som dd-mm-åååå."; return; }
+    const mdr=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
+    const [dd,mm,yy]=d.split("-");
+    const flyt = sag!==(R.sag||"") || d!==(R.dato||"");
+    if(flyt) $("#retInfo").textContent="Sedlen flyttes til: "+yy+"/"+mdr[+mm-1]+"/"+(sag?"Sag "+sag+".pdf":"Uden sagsnummer/"+(lev||"Ukendt leverandør")+" "+d+".pdf");
+    else $("#retInfo").textContent="Sedlen bliver liggende. Registret og bogmærket i PDF'en rettes.";
+  }
+  function visRet(s){
+    R=s;
+    $("#retSti").textContent=s.sti+" · side "+s.side;
+    $("#retLev").value=s.lev||""; $("#retDato").value=s.dato||""; $("#retSag").value=s.sag||"";
+    $("#levListeData").innerHTML=((A&&A.leverandoerer)||[]).map(l=>`<option value="${esc(l)}">`).join("");
+    $("#retGem").disabled=false; $("#retGem").textContent="Gem";
+    retInfo(); $("#retArk").classList.remove("hidden");
+  }
+  ["#retLev","#retDato","#retSag"].forEach(x=>$(x).oninput=retInfo);
+  $("#retLuk").onclick=()=>{ $("#retArk").classList.add("hidden"); R=null; };
+  $("#retArk").onclick=e=>{ if(e.target.id==="retArk") $("#retLuk").onclick(); };
+  $("#retAabn").onclick=()=>{ if(R) aabnSeddel(R); };
+  $("#retGem").onclick=async()=>{
+    if(!R) return;
+    const d=lavDato($("#retDato").value);
+    if(!d){ toast("Skriv datoen som dd-mm-åååå"); return; }
+    if(!$("#retLev").value.trim()){ toast("Skriv en leverandør"); return; }
+    $("#retGem").disabled=true; $("#retGem").textContent="Gemmer …";
+    try{
+      const r=await postJSON("/api/foelgeseddel/ret",{sti:R.sti,side:R.side,leverandoer:$("#retLev").value.trim(),dato:d,sag:$("#retSag").value.trim()});
+      const j=await r.json();
+      if(!r.ok){ toast(j.fejl||"Kunne ikke gemme"); $("#retGem").disabled=false; $("#retGem").textContent="Gem"; return; }
+      $("#retArk").classList.add("hidden"); R=null; toast(j.besked||"Gemt"); soegArkiv(true);
+    }catch(e){ toast(e.login?"Log ind først":"Ingen forbindelse"); $("#retGem").disabled=false; $("#retGem").textContent="Gem"; }
+  };
   $("#tilfoejLev").onclick=()=>{ const n=$("#nyLev").value.trim(); if(!n) return;
     if((D.leverandoerer||[]).some(l=>l.navn.toLowerCase()===n.toLowerCase())){ toast("Findes allerede"); return; }
     D.leverandoerer.push({navn:n,ord:[],cvr:[]}); $("#nyLev").value=""; gemLev(); };

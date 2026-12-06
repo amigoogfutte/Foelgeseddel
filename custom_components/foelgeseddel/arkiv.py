@@ -67,6 +67,10 @@ class Arkiv:
             self._data, self._hentet, self._etag = ud, time.time(), etag
             return ud
 
+    def glem(self) -> None:
+        with self._laas:
+            self._data, self._hentet, self._etag = [], 0.0, ""
+
     # ---------- søgning ----------
     @staticmethod
     def soeg(poster: list[dict], q: str, lev: str, aar: str, telefon: list[dict],

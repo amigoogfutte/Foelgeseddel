@@ -353,6 +353,69 @@ class ArkivView(HomeAssistantView):
         return self.json(svar)
 
 
+class RetView(HomeAssistantView):
+    """POST {"sti","side","leverandoer","dato","sag"} → ret sedlen (flyt den, hvis sag/dato ændres)."""
+
+    url = "/api/foelgeseddel/ret"
+    name = "api:foelgeseddel:ret"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant, store: Store) -> None:
+        self.hass = hass
+        self.store = store
+
+    def _ret(self, user_id: str, b: dict) -> dict:
+        from . import arkiv, ret
+
+        sti = arkiv.sikker_sti(str(b.get("sti") or ""))
+        if not sti:
+            raise ValueError("Ugyldig fil")
+        d = laes.tolk_dato(str(b.get("dato") or ""))
+        if d is None:
+            raise ValueError("Datoen kunne ikke forstås. Skriv den som 04-12-2026.")
+        lev = laes._fin(str(b.get("leverandoer") or "").strip())
+        if not lev:
+            raise ValueError("Skriv en leverandør")
+        data = self.store.laes(user_id)
+        lev = next((l["navn"] for l in data["leverandoerer"]
+                    if " ".join(str(l.get("navn", "")).lower().split()) == " ".join(lev.lower().split())), lev)
+        sag = laes.ren_sag(str(b.get("sag") or ""))
+        od, mappe = _onedrive_for(self.hass)
+        with self.hass.data[DOMAIN]["ret_laas"]:
+            res = ret.ret_seddel(od, mappe, sti, int(b.get("side") or 1), lev, d, sag, data["sedler"])
+
+        def opdater(dd: dict) -> None:
+            # filerne står nu fuldt i registret – telefonens kopi af dem er ikke længere nødvendig
+            berort = {sti.lower(), res["sti"].lower()}
+            dd["sedler"] = [s for s in dd["sedler"] if str(s.get("sti", "")).lower() not in berort]
+            if not any(l["navn"].lower() == lev.lower() for l in dd["leverandoerer"]):
+                dd["leverandoerer"].append({"navn": lev, "ord": [], "cvr": []})
+
+        self.store.opdater(user_id, opdater)
+        self.hass.data[DOMAIN]["arkiv"].glem()
+        return res
+
+    async def post(self, request: web.Request) -> web.Response:
+        from . import onedrive
+
+        try:
+            b = json.loads((await request.read()) or b"{}")
+            if not isinstance(b, dict):
+                raise ValueError
+        except ValueError:
+            return self.json({"fejl": "Forkert indhold"}, 400)
+        try:
+            res = await self.hass.async_add_executor_job(self._ret, request["hass_user"].id, _ren_noegler(b))
+        except ValueError as err:
+            return self.json({"fejl": str(err)}, 400)
+        except onedrive.OneDriveFejl as err:
+            return self.json({"fejl": str(err)}, 502)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Kunne ikke rette sedlen")
+            return self.json({"fejl": "Rettelsen kunne ikke gemmes – se loggen i Home Assistant"}, 500)
+        return self.json(res)
+
+
 class PdfLinkView(HomeAssistantView):
     """POST {"sti"} → kort engangs-adresse, som Safari kan åbne uden login."""
 
@@ -535,10 +598,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if "arkiv" not in data:
         from .arkiv import Arkiv
         data["arkiv"] = Arkiv()
+        data["ret_laas"] = threading.Lock()
     if not data.get("http_registered"):
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
         for view in (LaesView(hass, store), StiView(), GemView(hass, store), ArkiverView(hass, store), ArkivView(hass, store),
-                     PdfLinkView(hass), PdfView(hass), DataView(hass, store), AppRedirectView()):
+                     RetView(hass, store), PdfLinkView(hass), PdfView(hass), DataView(hass, store), AppRedirectView()):
             hass.http.register_view(view)
         data["http_registered"] = True
 
